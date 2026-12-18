@@ -35,8 +35,7 @@ export class AuthController {
   @Post('register')
   @ApiOperation({
     summary: 'Create an account',
-    description:
-      'Create an account using an email and password. The current account model is being retained for compatibility; admin shipment features require the admin role.',
+    description: 'Create an account using an email, password, and role.',
   })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);

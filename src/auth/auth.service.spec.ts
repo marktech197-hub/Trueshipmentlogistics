@@ -133,17 +133,32 @@ describe('AuthService', () => {
     );
   });
 
-  it('rejects public registration for the admin role', async () => {
+  it('registers an admin account when the admin role is requested', async () => {
+    users.findOneBy.mockResolvedValue(null);
+    users.save.mockImplementation(async (user: object) => ({
+      ...user,
+      id: 22,
+    }));
+
     await expect(
       service.register({
         email: 'new.admin@example.com',
         password: 'secure-password',
         role: UserRole.ADMIN,
       }),
-    ).rejects.toThrow(
-      'Admin accounts cannot be created through public registration',
+    ).resolves.toEqual({
+      id: 22,
+      email: 'new.admin@example.com',
+      role: UserRole.ADMIN,
+    });
+
+    expect(users.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: 'new.admin@example.com',
+        role: UserRole.ADMIN,
+        passwordHash: expect.not.stringMatching('secure-password'),
+      }),
     );
-    expect(users.save).not.toHaveBeenCalled();
   });
 
   it('rejects duplicate registration emails', async () => {

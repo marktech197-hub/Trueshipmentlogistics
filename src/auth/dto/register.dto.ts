@@ -29,8 +29,7 @@ export class RegisterDto {
     enum: UserRole,
     enumName: 'UserRole',
     example: UserRole.ADMIN,
-    description:
-      'The account role. Only the admin role is valid for logistics operations.',
+    description: 'The account role to assign.',
   })
   @IsEnum(UserRole)
   role!: UserRole;

@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -63,11 +62,6 @@ export class AuthService {
   async register(
     dto: RegisterDto,
   ): Promise<{ id: number; email: string; role: UserRole }> {
-    if (dto.role === UserRole.ADMIN) {
-      throw new ForbiddenException(
-        'Admin accounts cannot be created through public registration',
-      );
-    }
     const email = dto.email.trim().toLowerCase();
     const existingUser = await this.users.findOneBy({ email });
     if (existingUser) {
