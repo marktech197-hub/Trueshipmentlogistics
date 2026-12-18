@@ -1,0 +1,51 @@
+services:
+  - type: web
+    name: trueshipmentlogistics-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: PUBLIC_SITE_URL
+        sync: false
+      - key: ADMIN_SITE_URL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: TRACKING_PREFIX
+        value: TSL
+      - key: NOMINATIM_USER_AGENT
+        value: Trueshipmentlogistics
+      - key: NOMINATIM_CONTACT_EMAIL
+        sync: false
+      - key: COMPANY_NAME
+        value: Trueshipmentlogistics
+      - key: COMPANY_ADDRESS
+        sync: false
+      - key: COMPANY_PHONE
+        sync: false
+      - key: COMPANY_EMAIL
+        sync: false
+      - key: COMPANY_PAYMENT_DETAILS
+        sync: false
+      - key: OBSERVE_APP_KEY
+        sync: false
+      - key: OBSERVE_APP_SECRET
+        sync: false
