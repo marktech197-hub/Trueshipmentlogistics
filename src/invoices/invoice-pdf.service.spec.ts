@@ -44,4 +44,32 @@ describe('InvoicePdfService', () => {
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     expect(pdf.length).toBeGreaterThan(500);
   });
+
+  it('generates a PDF when the shipper email is missing', async () => {
+    const service = new InvoicePdfService(new ConfigService({}));
+    const invoice = {
+      invoiceNumber: 'TSL-INV-2026-0001',
+      issueDate: '2026-04-02',
+      dueDate: '2026-04-30',
+      currency: 'USD',
+      subtotal: '40.50',
+      taxRate: '5.50',
+      taxAmount: '2.23',
+      total: '42.73',
+      status: InvoiceStatus.UNPAID,
+      shipment: {
+        trackingNumber: 'TSL123456789012',
+        shipperName: 'Sender',
+        shipperAddress: 'Sender address',
+        shipperEmail: null,
+        serviceType: ServiceType.ROAD,
+        status: ShipmentStatus.PENDING,
+      },
+      items: [],
+    } as Invoice;
+
+    const pdf = await service.generate(invoice);
+
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  });
 });

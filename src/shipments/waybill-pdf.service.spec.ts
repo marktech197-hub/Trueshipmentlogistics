@@ -56,4 +56,18 @@ describe('WaybillPdfService', () => {
       InternalServerErrorException,
     );
   });
+
+  it('creates a waybill when shipper and receiver emails are missing', async () => {
+    const service = new WaybillPdfService(
+      new ConfigService({ PUBLIC_SITE_URL: 'https://example.com' }),
+    );
+
+    const pdf = await service.generate({
+      ...shipment,
+      shipperEmail: null,
+      receiverEmail: null,
+    });
+
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  });
 });

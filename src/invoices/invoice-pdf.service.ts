@@ -75,9 +75,11 @@ export class InvoicePdfService {
     document.text(invoice.shipment.shipperAddress, 48, document.y, {
       width: 250,
     });
-    document.text(invoice.shipment.shipperEmail, 48, document.y, {
-      width: 250,
-    });
+    if (invoice.shipment.shipperEmail !== null) {
+      document.text(invoice.shipment.shipperEmail, 48, document.y, {
+        width: 250,
+      });
+    }
     document
       .font('Helvetica-Bold')
       .text('Shipment tracking number', 330, 155, { width: 210 });

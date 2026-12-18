@@ -168,7 +168,11 @@ function maskPhone(phone: string): string {
   );
 }
 
-function maskEmail(email: string): string {
+function maskEmail(email: string | null): string | null {
+  if (email === null) {
+    return null;
+  }
+
   const separator = email.lastIndexOf('@');
   if (separator <= 0) {
     return '•••';

@@ -241,12 +241,15 @@ export class WaybillPdfService {
     title: string,
     x: number,
     y: number,
-    details: string[],
+    details: Array<string | null>,
   ): void {
     this.drawSectionTitle(document, title, x, y);
     document.font('Helvetica').fontSize(9);
     let detailY = y + 18;
     for (const detail of details) {
+      if (detail === null) {
+        continue;
+      }
       document.text(detail, x, detailY, { width: 240 });
       detailY += document.heightOfString(detail, { width: 240 }) + 2;
     }

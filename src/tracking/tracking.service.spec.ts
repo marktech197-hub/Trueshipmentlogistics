@@ -112,11 +112,11 @@ describe('TrackingService', () => {
       shipperName: 'Sender',
       shipperAddress: 'Sender address',
       shipperPhone: '5550100',
-      shipperEmail: 'sender@example.com',
+      shipperEmail: null,
       receiverName: 'Receiver',
       receiverAddress: 'Receiver address',
       receiverPhone: '5550101',
-      receiverEmail: 'receiver@example.com',
+      receiverEmail: null,
       shipmentType: null,
       transportMode: null,
       packages: [],
@@ -127,6 +127,8 @@ describe('TrackingService', () => {
     await expect(service.track('TSL123456789012')).resolves.toMatchObject({
       progressPercentage: 90,
       latestLocation: null,
+      shipper: { email: null },
+      receiver: { email: null },
     });
   });
 
