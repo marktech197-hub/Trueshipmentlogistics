@@ -23,7 +23,7 @@ async function bootstrap() {
 
   const allowedOrigins = app
     .get(ConfigService)
-    .get<string>('CORS_ORIGINS', 'http://localhost:3000')
+    .get<string>('CORS_ORIGINS', '')
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
