@@ -147,7 +147,7 @@ describe('TrackingService', () => {
     expect(locationPings.find).toHaveBeenCalledWith(
       expect.objectContaining({ take: 200 }),
     );
-    expect(result.points).toEqual([
+    expect(result).toEqual([
       { lat: 1, lng: 1, recordedAt: oldest },
       { lat: 2, lng: 2, recordedAt: new Date('2026-01-02T00:00:00Z') },
       { lat: 3, lng: 3, recordedAt: newest },

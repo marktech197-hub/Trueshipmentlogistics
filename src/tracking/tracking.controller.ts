@@ -33,6 +33,19 @@ export class TrackingController {
   @ApiOkResponse({
     description:
       'Tracking, progress, timeline, package, and latest-location data.',
+    schema: {
+      example: {
+        trackingNumber: 'TSL123456789012',
+        status: 'in_transit',
+        origin: { name: 'Accra', lat: 5.6037, lng: -0.187 },
+        destination: { name: 'Kumasi', lat: 6.6885, lng: -1.6244 },
+        latestLocation: {
+          lat: 6.1,
+          lng: -0.8,
+          recordedAt: '2026-01-03T12:00:00.000Z',
+        },
+      },
+    },
   })
   @ApiNotFoundResponse({ description: 'Unknown tracking number.' })
   @ApiTooManyRequestsResponse({
@@ -48,7 +61,7 @@ export class TrackingController {
   @ApiOperation({
     summary: 'Get public route points',
     description:
-      'Returns up to the 200 latest location pings for the shipment route, newest or oldest according to service implementation.',
+      'Returns up to the 200 latest location pings in oldest-to-newest order. Each point contains only latitude, longitude, and recorded time.',
   })
   @ApiParam({
     name: 'trackingNumber',
@@ -57,7 +70,21 @@ export class TrackingController {
   })
   @ApiOkResponse({
     description:
-      'Safe route point array containing latitude, longitude, and recorded time.',
+      'Array of safe route points containing latitude, longitude, and recorded time.',
+    schema: {
+      example: [
+        {
+          lat: 5.6037,
+          lng: -0.187,
+          recordedAt: '2026-01-03T11:00:00.000Z',
+        },
+        {
+          lat: 6.1,
+          lng: -0.8,
+          recordedAt: '2026-01-03T12:00:00.000Z',
+        },
+      ],
+    },
   })
   @ApiNotFoundResponse({ description: 'Unknown tracking number.' })
   getRoute(@Param() params: TrackingNumberParamDto) {

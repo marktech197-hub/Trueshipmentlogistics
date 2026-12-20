@@ -56,16 +56,28 @@ export class TripsService {
       }
 
       const pingRepository = manager.getRepository(LocationPing);
-      const pings = await pingRepository.save(
-        shipments.map((shipment) =>
+      const changedShipments: LocationPing[] = [];
+      for (const shipment of shipments) {
+        const latestPing = await pingRepository.findOne({
+          where: { shipmentId: shipment.id },
+          order: { recordedAt: 'DESC', id: 'DESC' },
+        });
+        if (latestPing?.lat === dto.lat && latestPing.lng === dto.lng) {
+          continue;
+        }
+        changedShipments.push(
           pingRepository.create({
             shipmentId: shipment.id,
             lat: dto.lat,
             lng: dto.lng,
             recordedAt,
           }),
-        ),
-      );
+        );
+      }
+      const pings =
+        changedShipments.length > 0
+          ? await pingRepository.save(changedShipments)
+          : [];
       const trackingNumbers = new Map(
         shipments.map((shipment) => [shipment.id, shipment.trackingNumber]),
       );

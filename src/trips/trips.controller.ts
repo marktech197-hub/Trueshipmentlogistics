@@ -26,7 +26,12 @@ export class TripsController {
       'Saves one live-location ping for each supplied shipment and publishes the update to the tracking room. Only picked_up, in_transit, at_hub, and out_for_delivery shipments are accepted.',
   })
   @ApiBody({ type: PostLocationDto })
-  @ApiOkResponse({ description: 'Saved pings and accepted shipment IDs.' })
+  @ApiOkResponse({
+    description: 'Saved pings and published changed locations.',
+    schema: {
+      example: { updated: 2, recordedAt: '2026-01-03T12:00:00.000Z' },
+    },
+  })
   @ApiUnauthorizedResponse({
     description: 'Valid admin bearer token required.',
   })

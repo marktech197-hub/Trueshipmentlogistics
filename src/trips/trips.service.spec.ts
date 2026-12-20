@@ -11,11 +11,14 @@ describe('TripsService', () => {
   let shipmentRepository: Record<string, ReturnType<typeof vi.fn>>;
   let locationPingRepository: Record<string, ReturnType<typeof vi.fn>>;
   let trackingGateway: { publishLocationUpdate: ReturnType<typeof vi.fn> };
+  let transactionCommitted: boolean;
 
   beforeEach(async () => {
+    transactionCommitted = false;
     shipmentRepository = { find: vi.fn() };
     locationPingRepository = {
       create: vi.fn((value: object) => value),
+      findOne: vi.fn().mockResolvedValue(null),
       save: vi.fn(async (pings: Array<Record<string, unknown>>) =>
         pings.map((ping, index) => ({ ...ping, id: index + 10 })),
       ),
@@ -27,11 +30,20 @@ describe('TripsService', () => {
     };
     dataSource = {
       transaction: vi.fn(
-        (work: (transactionManager: typeof manager) => Promise<unknown>) =>
-          work(manager),
+        async (
+          work: (transactionManager: typeof manager) => Promise<unknown>,
+        ) => {
+          const result = await work(manager);
+          transactionCommitted = true;
+          return result;
+        },
       ),
     };
-    trackingGateway = { publishLocationUpdate: vi.fn() };
+    trackingGateway = {
+      publishLocationUpdate: vi.fn(() => {
+        expect(transactionCommitted).toBe(true);
+      }),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -79,6 +91,32 @@ describe('TripsService', () => {
       expect.objectContaining({ lat: 5.56, lng: -0.2 }),
     );
     expect(result.updated).toBe(2);
+  });
+
+  it('does not save or publish a location identical to the latest ping', async () => {
+    shipmentRepository.find.mockResolvedValue([
+      {
+        id: 11,
+        trackingNumber: 'TSL111111111111',
+        status: ShipmentStatus.IN_TRANSIT,
+      },
+    ]);
+    locationPingRepository.findOne.mockResolvedValue({
+      id: 9,
+      lat: 5.56,
+      lng: -0.2,
+      recordedAt: new Date('2026-01-03T11:00:00.000Z'),
+    });
+
+    const result = await service.postLocation({
+      shipmentIds: ['11'],
+      lat: 5.56,
+      lng: -0.2,
+    });
+
+    expect(locationPingRepository.save).not.toHaveBeenCalled();
+    expect(trackingGateway.publishLocationUpdate).not.toHaveBeenCalled();
+    expect(result.updated).toBe(0);
   });
 
   it('rejects the whole batch when any shipment is ineligible', async () => {

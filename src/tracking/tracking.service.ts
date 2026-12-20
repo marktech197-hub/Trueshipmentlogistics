@@ -104,11 +104,9 @@ export class TrackingService {
       take: 200,
     });
 
-    return {
-      points: pings
-        .reverse()
-        .map(({ lat, lng, recordedAt }) => ({ lat, lng, recordedAt })),
-    };
+    return pings
+      .reverse()
+      .map(({ lat, lng, recordedAt }) => ({ lat, lng, recordedAt }));
   }
 
   private async findShipment(trackingNumber: string): Promise<Shipment> {
