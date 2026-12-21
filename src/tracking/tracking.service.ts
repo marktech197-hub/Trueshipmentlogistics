@@ -1,8 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { ShipmentStatus } from '../common/enums.js';
+import {
+  LocationPingSource,
+  ShipmentLegStatus,
+  ShipmentStatus,
+} from '../common/enums.js';
 import { LocationPing } from '../shipments/entities/location-ping.entity.js';
+import { ShipmentLeg } from '../shipments/entities/shipment-leg.entity.js';
 import { Shipment } from '../shipments/entities/shipment.entity.js';
 
 const STATUS_PROGRESS: Record<ShipmentStatus, number> = {
@@ -27,17 +32,35 @@ export class TrackingService {
     private readonly shipments: Repository<Shipment>,
     @InjectRepository(LocationPing)
     private readonly locationPings: Repository<LocationPing>,
+    @InjectRepository(ShipmentLeg)
+    private readonly shipmentLegs: Repository<ShipmentLeg>,
   ) {}
 
   async track(trackingNumber: string) {
     const shipment = await this.findShipment(trackingNumber);
-    const latestPing = await this.locationPings.findOne({
-      where: { shipmentId: shipment.id },
-      order: { recordedAt: 'DESC', id: 'DESC' },
-    });
+    const [latestPing, latestReportedPing, activeLeg] = await Promise.all([
+      this.locationPings.findOne({
+        where: { shipmentId: shipment.id },
+        order: { recordedAt: 'DESC', id: 'DESC' },
+      }),
+      this.locationPings.findOne({
+        where: {
+          shipmentId: shipment.id,
+          source: LocationPingSource.REPORTED,
+        },
+        order: { recordedAt: 'DESC', id: 'DESC' },
+      }),
+      this.shipmentLegs.findOne({
+        where: {
+          shipmentId: shipment.id,
+          status: ShipmentLegStatus.ACTIVE,
+        },
+      }),
+    ]);
 
     return {
       trackingNumber: shipment.trackingNumber,
+      serverTime: new Date().toISOString(),
       status: shipment.status,
       serviceType: shipment.serviceType,
       origin: {
@@ -91,6 +114,21 @@ export class TrackingService {
             lat: latestPing.lat,
             lng: latestPing.lng,
             recordedAt: latestPing.recordedAt,
+            source: latestPing.source,
+          }
+        : null,
+      lastReportedAt: latestReportedPing?.recordedAt ?? null,
+      activeLeg: activeLeg
+        ? {
+            fromLat: activeLeg.fromLat,
+            fromLng: activeLeg.fromLng,
+            toLat: activeLeg.toLat,
+            toLng: activeLeg.toLng,
+            fromLabel: activeLeg.fromLabel,
+            toLabel: activeLeg.toLabel,
+            startedAt: activeLeg.startedAt,
+            arriveAt: activeLeg.arriveAt,
+            route: activeLeg.route,
           }
         : null,
     };

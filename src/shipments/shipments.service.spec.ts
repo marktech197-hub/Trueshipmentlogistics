@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { ConflictException } from '@nestjs/common';
@@ -17,6 +18,7 @@ describe('ShipmentsService', () => {
   let packageRepository: Record<string, ReturnType<typeof vi.fn>>;
   let eventRepository: Record<string, ReturnType<typeof vi.fn>>;
   let realtimeEvents: { publishNewEvent: ReturnType<typeof vi.fn> };
+  let eventEmitter: { emit: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     shipmentRepository = {
@@ -41,6 +43,7 @@ describe('ShipmentsService', () => {
       })),
     };
     realtimeEvents = { publishNewEvent: vi.fn() };
+    eventEmitter = { emit: vi.fn() };
     const manager = {
       getRepository: vi.fn((entity: typeof Shipment) => {
         if (entity === Shipment) return shipmentRepository;
@@ -63,6 +66,7 @@ describe('ShipmentsService', () => {
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: ConfigService, useValue: { get: vi.fn() } },
         { provide: ShipmentRealtimeEvents, useValue: realtimeEvents },
+        { provide: EventEmitter2, useValue: eventEmitter },
       ],
     }).compile();
 

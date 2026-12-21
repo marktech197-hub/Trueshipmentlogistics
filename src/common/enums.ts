@@ -20,6 +20,24 @@ export enum ShipmentStatus {
   DELIVERED = 'delivered',
 }
 
+export enum LocationPingSource {
+  REPORTED = 'reported',
+  ESTIMATED = 'estimated',
+}
+
+export enum ShipmentLegMode {
+  ROAD = 'road',
+  AIR = 'air',
+  SEA = 'sea',
+  STRAIGHT = 'straight',
+}
+
+export enum ShipmentLegStatus {
+  ACTIVE = 'active',
+  COMPLETED = 'completed',
+  CANCELLED = 'cancelled',
+}
+
 export enum InvoiceStatus {
   UNPAID = 'unpaid',
   PAID = 'paid',

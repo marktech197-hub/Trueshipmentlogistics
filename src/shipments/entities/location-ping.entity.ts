@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
+import { LocationPingSource } from '../../common/enums.js';
 import { Shipment } from './shipment.entity.js';
 
 @Entity('location_pings')
@@ -28,6 +29,14 @@ export class LocationPing {
 
   @Column({ type: 'double precision' })
   lng!: number;
+
+  @Column({
+    type: 'enum',
+    enum: LocationPingSource,
+    enumName: 'location_ping_source',
+    default: LocationPingSource.REPORTED,
+  })
+  source!: LocationPingSource;
 
   @CreateDateColumn({ type: 'timestamptz' })
   recordedAt!: Date;

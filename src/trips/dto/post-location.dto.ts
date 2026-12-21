@@ -6,6 +6,10 @@ import {
   IsArray,
   IsLatitude,
   IsLongitude,
+  IsInt,
+  IsOptional,
+  Min,
+  Max,
   MaxLength,
   IsString,
   Matches,
@@ -52,4 +56,32 @@ export class PostLocationDto {
   @Type(() => Number)
   @IsLongitude()
   lng!: number;
+
+  @ApiProperty({
+    type: Number,
+    minimum: 1,
+    maximum: 43200,
+    required: false,
+    example: 90,
+    description:
+      'Optional travel duration in minutes. When supplied, starts a timed travel leg.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(43200)
+  travelMinutes?: number;
+
+  @ApiProperty({
+    type: String,
+    maxLength: 120,
+    required: false,
+    example: 'Accra depot',
+    description: 'Optional label for the submitted destination.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  label?: string;
 }

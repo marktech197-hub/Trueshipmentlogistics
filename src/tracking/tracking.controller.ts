@@ -36,6 +36,7 @@ export class TrackingController {
     schema: {
       example: {
         trackingNumber: 'TSL123456789012',
+        serverTime: '2026-01-03T12:00:00.000Z',
         status: 'in_transit',
         origin: { name: 'Accra', lat: 5.6037, lng: -0.187 },
         destination: { name: 'Kumasi', lat: 6.6885, lng: -1.6244 },
@@ -43,6 +44,22 @@ export class TrackingController {
           lat: 6.1,
           lng: -0.8,
           recordedAt: '2026-01-03T12:00:00.000Z',
+          source: 'reported',
+        },
+        lastReportedAt: '2026-01-03T12:00:00.000Z',
+        activeLeg: {
+          fromLat: 5.6037,
+          fromLng: -0.187,
+          toLat: 6.1,
+          toLng: -0.8,
+          fromLabel: 'Accra depot',
+          toLabel: 'Kumasi hub',
+          startedAt: '2026-01-03T11:00:00.000Z',
+          arriveAt: '2026-01-03T12:00:00.000Z',
+          route: [
+            [5.6037, -0.187],
+            [6.1, -0.8],
+          ],
         },
       },
     },

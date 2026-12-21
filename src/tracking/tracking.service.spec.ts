@@ -1,7 +1,9 @@
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ServiceType, ShipmentStatus } from '../common/enums.js';
+import { LocationPingSource } from '../common/enums.js';
 import { LocationPing } from '../shipments/entities/location-ping.entity.js';
+import { ShipmentLeg } from '../shipments/entities/shipment-leg.entity.js';
 import { Shipment } from '../shipments/entities/shipment.entity.js';
 import { TrackingService } from './tracking.service.js';
 
@@ -12,16 +14,19 @@ describe('TrackingService', () => {
     find: ReturnType<typeof vi.fn>;
     findOne: ReturnType<typeof vi.fn>;
   };
+  let shipmentLegs: { findOne: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     shipments = { findOne: vi.fn() };
     locationPings = { find: vi.fn(), findOne: vi.fn() };
+    shipmentLegs = { findOne: vi.fn().mockResolvedValue(null) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrackingService,
         { provide: getRepositoryToken(Shipment), useValue: shipments },
         { provide: getRepositoryToken(LocationPing), useValue: locationPings },
+        { provide: getRepositoryToken(ShipmentLeg), useValue: shipmentLegs },
       ],
     }).compile();
 
@@ -77,7 +82,35 @@ describe('TrackingService', () => {
       lat: 0,
       lng: 5,
       recordedAt: new Date('2026-01-03T00:00:00Z'),
+      source: LocationPingSource.REPORTED,
     });
+    shipmentLegs.findOne.mockResolvedValue({
+      fromLat: 0,
+      fromLng: 1,
+      toLat: 0,
+      toLng: 5,
+      fromLabel: null,
+      toLabel: 'Hub',
+      startedAt: new Date('2026-01-02T00:00:00Z'),
+      arriveAt: new Date('2026-01-04T00:00:00Z'),
+      route: [
+        [0, 1],
+        [0, 5],
+      ],
+    });
+    locationPings.findOne.mockImplementation(({ where }) =>
+      where.source === LocationPingSource.REPORTED
+        ? {
+            recordedAt: new Date('2026-01-03T00:00:00Z'),
+          }
+        : {
+            id: 300,
+            lat: 0,
+            lng: 5,
+            recordedAt: new Date('2026-01-03T00:00:00Z'),
+            source: LocationPingSource.REPORTED,
+          },
+    );
 
     const result = await service.track('TSL123456789012');
     const serialized = JSON.stringify(result);
@@ -87,7 +120,13 @@ describe('TrackingService', () => {
       lat: 0,
       lng: 5,
       recordedAt: new Date('2026-01-03T00:00:00Z'),
+      source: LocationPingSource.REPORTED,
     });
+    expect(result.lastReportedAt).toEqual(new Date('2026-01-03T00:00:00Z'));
+    expect(result.activeLeg).toEqual(
+      expect.objectContaining({ toLabel: 'Hub', toLat: 0, toLng: 5 }),
+    );
+    expect(result.serverTime).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(result.shipper.phone).not.toContain('202');
     expect(result.shipper.phone.endsWith('60')).toBe(true);
     expect(result.shipper.email).toBe('j•••••••@example.com');

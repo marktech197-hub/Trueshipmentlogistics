@@ -15,8 +15,14 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+    it('returns the styled greeting', () => {
+      const greeting = appController.getHello();
+
+      expect(greeting).toContain(
+        '<h1 style="text-align: center; margin-top: 20%;">',
+      );
+      expect(greeting).toContain('<span style="color: #4CAF50;">Hello</span>');
+      expect(greeting).toContain('<span style="color: #2196F3;">World</span>');
     });
   });
 

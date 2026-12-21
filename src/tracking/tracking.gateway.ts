@@ -19,9 +19,17 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { Subscription } from 'rxjs';
 import { Public } from '../auth/public.decorator.js';
+import { LocationPingSource } from '../common/enums.js';
 import { ShipmentRealtimeEvents } from '../shipments/shipment-realtime-events.service.js';
 import { Shipment } from '../shipments/entities/shipment.entity.js';
 import { SubscribeTrackingDto } from './dto/subscribe-tracking.dto.js';
+
+interface RealtimeLocation {
+  lat: number;
+  lng: number;
+  recordedAt: Date;
+  source: LocationPingSource;
+}
 
 const socketCorsOrigin = (
   origin: string | undefined,
@@ -100,8 +108,35 @@ export class TrackingGateway
 
   publishLocationUpdate(
     trackingNumber: string,
-    location: { lat: number; lng: number; recordedAt: Date },
+    location: RealtimeLocation & { serverTime: string },
   ): void {
     this.server.to(trackingNumber).emit('location:update', location);
+  }
+
+  publishLegStarted(
+    trackingNumber: string,
+    event: {
+      activeLeg: {
+        fromLat: number;
+        fromLng: number;
+        toLat: number;
+        toLng: number;
+        fromLabel: string | null;
+        toLabel: string | null;
+        startedAt: Date;
+        arriveAt: Date;
+        route: [number, number][];
+      };
+      serverTime: string;
+    },
+  ): void {
+    this.server.to(trackingNumber).emit('leg:started', event);
+  }
+
+  publishLegCancelled(
+    trackingNumber: string,
+    event: { latestLocation: RealtimeLocation | null; serverTime: string },
+  ): void {
+    this.server.to(trackingNumber).emit('leg:cancelled', event);
   }
 }
