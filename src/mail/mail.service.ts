@@ -1,4 +1,8 @@
-import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ShipmentStatus } from '../common/enums.js';
 import type { ShipmentEvent } from '../shipments/entities/shipment-event.entity.js';
@@ -14,6 +18,7 @@ const statusLabels: Record<ShipmentStatus, string> = {
   [ShipmentStatus.CUSTOMS_REVIEW]: 'Customs review',
   [ShipmentStatus.OUT_FOR_DELIVERY]: 'Out for delivery',
   [ShipmentStatus.DELIVERED]: 'Delivered',
+  [ShipmentStatus.ON_HOLD]: 'On hold',
 };
 
 function escapeHtml(value: string): string {
@@ -56,11 +61,12 @@ export class MailService {
     event: Pick<ShipmentEvent, 'status' | 'location' | 'note'>,
   ): OutgoingEmail {
     const companyName =
-      this.configService.get<string>('COMPANY_NAME') ??
-      'Trueshipmentlogistics';
+      this.configService.get<string>('COMPANY_NAME') ?? 'Trueshipmentlogistics';
     const status = statusLabels[event.status];
     const location = event.location || 'Not provided';
     const note = event.note || 'No additional notes';
+    const noteLabel =
+      event.status === ShipmentStatus.ON_HOLD ? 'Reason' : 'Event note';
     const expectedDelivery = shipment.expectedDelivery
       ? new Intl.DateTimeFormat('en', {
           dateStyle: 'long',
@@ -74,7 +80,7 @@ export class MailService {
       `Shipment status: ${status}`,
       `Tracking number: ${shipment.trackingNumber}`,
       `Event location: ${location}`,
-      `Event note: ${note}`,
+      `${noteLabel}: ${note}`,
       `Origin: ${shipment.origin}`,
       `Destination: ${shipment.destination}`,
       ...(expectedDelivery ? [`Expected delivery: ${expectedDelivery}`] : []),
@@ -92,6 +98,8 @@ export class MailService {
         trackingNumber: shipment.trackingNumber,
         location,
         note,
+        noteLabel:
+          event.status === ShipmentStatus.ON_HOLD ? 'Reason' : 'Update',
         origin: shipment.origin,
         destination: shipment.destination,
         expectedDelivery,
@@ -142,6 +150,7 @@ export class MailService {
     trackingNumber: string;
     location: string;
     note: string;
+    noteLabel: string;
     origin: string;
     destination: string;
     expectedDelivery?: string;
@@ -164,7 +173,7 @@ export class MailService {
           <tr><td>
             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #e5eaf0;border-bottom:1px solid #e5eaf0">
               <tr><td style="padding:8px 0;color:#526174">Location</td><td style="padding:8px 0;color:#152238">${escapeHtml(details.location)}</td></tr>
-              <tr><td style="padding:8px 0;color:#526174">Update</td><td style="padding:8px 0;color:#152238">${escapeHtml(details.note)}</td></tr>
+              <tr><td style="padding:8px 0;color:#526174">${escapeHtml(details.noteLabel)}</td><td style="padding:8px 0;color:#152238">${escapeHtml(details.note)}</td></tr>
               <tr><td style="padding:8px 0;color:#526174">Origin</td><td style="padding:8px 0;color:#152238">${escapeHtml(details.origin)}</td></tr>
               <tr><td style="padding:8px 0;color:#526174">Destination</td><td style="padding:8px 0;color:#152238">${escapeHtml(details.destination)}</td></tr>
               ${expectedDelivery}

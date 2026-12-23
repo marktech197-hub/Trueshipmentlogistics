@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -450,6 +451,14 @@ export class TripsService {
   ): void {
     if (shipments.length !== expectedCount) {
       throw new NotFoundException('One or more shipments were not found');
+    }
+    const onHold = shipments.find(
+      (shipment) => shipment.status === ShipmentStatus.ON_HOLD,
+    );
+    if (onHold) {
+      throw new ConflictException(
+        `Shipment ${onHold.trackingNumber} is on hold. Change its status before updating its location.`,
+      );
     }
     const ineligible = shipments.filter(
       (shipment) => !TRACKABLE_STATUSES.includes(shipment.status),

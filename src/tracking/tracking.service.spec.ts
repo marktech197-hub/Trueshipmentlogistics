@@ -171,6 +171,98 @@ describe('TrackingService', () => {
     });
   });
 
+  it('uses the latest location and hold reason while a shipment is on hold', async () => {
+    shipments.findOne.mockResolvedValue({
+      id: 17,
+      trackingNumber: 'TSL123456789012',
+      status: ShipmentStatus.ON_HOLD,
+      serviceType: ServiceType.ROAD,
+      origin: 'Origin',
+      originLat: 0,
+      originLng: 0,
+      destination: 'Destination',
+      destLat: 0,
+      destLng: 10,
+      expectedDelivery: null,
+      shipperName: 'Sender',
+      shipperAddress: 'Sender address',
+      shipperPhone: '5550100',
+      shipperEmail: null,
+      receiverName: 'Receiver',
+      receiverAddress: 'Receiver address',
+      receiverPhone: '5550101',
+      receiverEmail: null,
+      shipmentType: null,
+      transportMode: null,
+      packages: [],
+      events: [
+        { id: 55, status: ShipmentStatus.ON_HOLD, note: 'Customs inspection' },
+        { id: 54, status: ShipmentStatus.IN_TRANSIT, note: null },
+      ],
+    });
+    locationPings.findOne.mockImplementation(({ where }) =>
+      where.source === LocationPingSource.REPORTED
+        ? null
+        : {
+            id: 300,
+            lat: 0,
+            lng: 7,
+            recordedAt: new Date('2026-01-03T00:00:00Z'),
+            source: LocationPingSource.ESTIMATED,
+          },
+    );
+
+    const result = await service.track('TSL123456789012');
+
+    expect(result.progressPercentage).toBe(70);
+    expect(result.holdReason).toBe('Customs inspection');
+    expect(JSON.stringify(result)).not.toContain('"id"');
+  });
+
+  it('uses the previous status progress or zero when no location exists on hold', async () => {
+    const heldShipment = {
+      id: 17,
+      trackingNumber: 'TSL123456789012',
+      status: ShipmentStatus.ON_HOLD,
+      serviceType: ServiceType.ROAD,
+      origin: 'Origin',
+      originLat: 0,
+      originLng: 0,
+      destination: 'Destination',
+      destLat: 0,
+      destLng: 10,
+      expectedDelivery: null,
+      shipperName: 'Sender',
+      shipperAddress: 'Sender address',
+      shipperPhone: '5550100',
+      shipperEmail: null,
+      receiverName: 'Receiver',
+      receiverAddress: 'Receiver address',
+      receiverPhone: '5550101',
+      receiverEmail: null,
+      shipmentType: null,
+      transportMode: null,
+      packages: [],
+      events: [
+        { status: ShipmentStatus.ON_HOLD, note: null },
+        { status: ShipmentStatus.AT_HUB, note: null },
+      ],
+    };
+    shipments.findOne.mockResolvedValue(heldShipment);
+    locationPings.findOne.mockResolvedValue(null);
+
+    await expect(service.track('TSL123456789012')).resolves.toMatchObject({
+      progressPercentage: 60,
+      holdReason: null,
+    });
+
+    heldShipment.events = [{ status: ShipmentStatus.ON_HOLD, note: null }];
+    await expect(service.track('TSL123456789012')).resolves.toMatchObject({
+      progressPercentage: 0,
+      holdReason: null,
+    });
+  });
+
   it('returns at most 200 route points from oldest to newest without IDs', async () => {
     shipments.findOne.mockResolvedValue({ id: 17 });
     const oldest = new Date('2026-01-01T00:00:00Z');

@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import {
@@ -227,6 +227,36 @@ describe('TripsService', () => {
     ).rejects.toThrow('Location updates are only allowed');
     expect(locationPingRepository.save).not.toHaveBeenCalled();
     expect(trackingGateway.publishLocationUpdate).not.toHaveBeenCalled();
+  });
+
+  it('rejects location updates for shipments on hold with the tracking number', async () => {
+    const heldShipment = shipment();
+    heldShipment.status = ShipmentStatus.ON_HOLD;
+    shipmentRepository.find.mockResolvedValue([heldShipment]);
+
+    await expect(
+      service.postLocation({ shipmentIds: ['11'], lat: 1, lng: 1 }),
+    ).rejects.toThrow(
+      new ConflictException(
+        'Shipment TSL111111111111 is on hold. Change its status before updating its location.',
+      ),
+    );
+    expect(locationPingRepository.save).not.toHaveBeenCalled();
+    expect(trackingGateway.publishLocationUpdate).not.toHaveBeenCalled();
+  });
+
+  it('only queries trackable statuses for the active shipment list', async () => {
+    await service.findActive();
+
+    expect(shipmentRepository.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          status: expect.objectContaining({
+            _value: expect.not.arrayContaining([ShipmentStatus.ON_HOLD]),
+          }),
+        },
+      }),
+    );
   });
 
   it('starts a timed leg from the latest location or shipment origin', async () => {

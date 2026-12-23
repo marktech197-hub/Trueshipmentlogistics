@@ -54,6 +54,7 @@ export class ListShipmentsQueryDto {
   @ApiPropertyOptional({
     enum: ShipmentStatus,
     enumName: 'ShipmentStatus',
+    example: ShipmentStatus.ON_HOLD,
     description: 'Filter by the current shipment lifecycle status.',
   })
   @IsOptional()

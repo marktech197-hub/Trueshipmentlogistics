@@ -82,6 +82,16 @@ export class TrackingGateway
         });
       },
     );
+    this.eventSubscription.add(
+      this.shipmentEvents.legCancelled$.subscribe(
+        ({ trackingNumber, latestLocation }) => {
+          this.publishLegCancelled(trackingNumber, {
+            latestLocation,
+            serverTime: new Date().toISOString(),
+          });
+        },
+      ),
+    );
   }
 
   onModuleDestroy(): void {

@@ -10,7 +10,7 @@ import { LocationPing } from '../shipments/entities/location-ping.entity.js';
 import { ShipmentLeg } from '../shipments/entities/shipment-leg.entity.js';
 import { Shipment } from '../shipments/entities/shipment.entity.js';
 
-const STATUS_PROGRESS: Record<ShipmentStatus, number> = {
+const STATUS_PROGRESS: Partial<Record<ShipmentStatus, number>> = {
   [ShipmentStatus.PENDING]: 0,
   [ShipmentStatus.PICKED_UP]: 10,
   [ShipmentStatus.IN_TRANSIT]: 50,
@@ -57,6 +57,18 @@ export class TrackingService {
         },
       }),
     ]);
+    const latestHoldEventIndex = shipment.events.findIndex(
+      (event) => event.status === ShipmentStatus.ON_HOLD,
+    );
+    const statusBeforeHold =
+      latestHoldEventIndex < 0
+        ? undefined
+        : shipment.events
+            .slice(latestHoldEventIndex + 1)
+            .find((event) => event.status !== ShipmentStatus.ON_HOLD)?.status;
+    const latestHoldReason =
+      shipment.events.find((event) => event.status === ShipmentStatus.ON_HOLD)
+        ?.note ?? null;
 
     return {
       trackingNumber: shipment.trackingNumber,
@@ -80,7 +92,12 @@ export class TrackingService {
             { lat: shipment.destLat, lng: shipment.destLng },
             latestPing,
           )
-        : STATUS_PROGRESS[shipment.status],
+        : shipment.status === ShipmentStatus.ON_HOLD
+          ? (STATUS_PROGRESS[statusBeforeHold ?? ShipmentStatus.PENDING] ?? 0)
+          : (STATUS_PROGRESS[shipment.status] ?? 0),
+      ...(shipment.status === ShipmentStatus.ON_HOLD
+        ? { holdReason: latestHoldReason }
+        : {}),
       shipper: {
         name: shipment.shipperName,
         address: shipment.shipperAddress,

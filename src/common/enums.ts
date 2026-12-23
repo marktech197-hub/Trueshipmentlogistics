@@ -18,6 +18,7 @@ export enum ShipmentStatus {
   CUSTOMS_REVIEW = 'customs_review',
   OUT_FOR_DELIVERY = 'out_for_delivery',
   DELIVERED = 'delivered',
+  ON_HOLD = 'on_hold',
 }
 
 export enum LocationPingSource {

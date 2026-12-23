@@ -4,8 +4,15 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { ConflictException } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
-import { ShipmentStatus, ServiceType } from '../common/enums.js';
+import {
+  LocationPingSource,
+  ShipmentLegStatus,
+  ShipmentStatus,
+  ServiceType,
+} from '../common/enums.js';
+import { LocationPing } from './entities/location-ping.entity.js';
 import { ShipmentEvent } from './entities/shipment-event.entity.js';
+import { ShipmentLeg } from './entities/shipment-leg.entity.js';
 import { ShipmentPackage } from './entities/shipment-package.entity.js';
 import { Shipment } from './entities/shipment.entity.js';
 import { ShipmentRealtimeEvents } from './shipment-realtime-events.service.js';
@@ -17,10 +24,17 @@ describe('ShipmentsService', () => {
   let shipmentRepository: Record<string, ReturnType<typeof vi.fn>>;
   let packageRepository: Record<string, ReturnType<typeof vi.fn>>;
   let eventRepository: Record<string, ReturnType<typeof vi.fn>>;
-  let realtimeEvents: { publishNewEvent: ReturnType<typeof vi.fn> };
+  let legRepository: Record<string, ReturnType<typeof vi.fn>>;
+  let locationPingRepository: Record<string, ReturnType<typeof vi.fn>>;
+  let realtimeEvents: {
+    publishNewEvent: ReturnType<typeof vi.fn>;
+    publishLegCancelled: ReturnType<typeof vi.fn>;
+  };
   let eventEmitter: { emit: ReturnType<typeof vi.fn> };
+  let transactionCommitted: boolean;
 
   beforeEach(async () => {
+    transactionCommitted = false;
     shipmentRepository = {
       existsBy: vi.fn().mockResolvedValue(false),
       create: vi.fn((value: object) => value),
@@ -42,20 +56,43 @@ describe('ShipmentsService', () => {
         createdAt: new Date('2026-01-01T00:00:00Z'),
       })),
     };
-    realtimeEvents = { publishNewEvent: vi.fn() };
+    legRepository = {
+      findOne: vi.fn().mockResolvedValue(null),
+      save: vi.fn(async (value: object) => value),
+    };
+    locationPingRepository = {
+      create: vi.fn((value: object) => value),
+      save: vi.fn(async (value: Record<string, unknown>) => ({
+        ...value,
+        id: 44,
+      })),
+    };
+    realtimeEvents = {
+      publishNewEvent: vi.fn(),
+      publishLegCancelled: vi.fn(() => {
+        expect(transactionCommitted).toBe(true);
+      }),
+    };
     eventEmitter = { emit: vi.fn() };
     const manager = {
-      getRepository: vi.fn((entity: typeof Shipment) => {
+      getRepository: vi.fn((entity: unknown) => {
         if (entity === Shipment) return shipmentRepository;
         if (entity === ShipmentPackage) return packageRepository;
         if (entity === ShipmentEvent) return eventRepository;
+        if (entity === ShipmentLeg) return legRepository;
+        if (entity === LocationPing) return locationPingRepository;
         throw new Error('Unexpected entity repository');
       }),
     };
     dataSource = {
       transaction: vi.fn(
-        (work: (transactionManager: typeof manager) => Promise<unknown>) =>
-          work(manager),
+        async (
+          work: (transactionManager: typeof manager) => Promise<unknown>,
+        ) => {
+          const result = await work(manager);
+          transactionCommitted = true;
+          return result;
+        },
       ),
     };
 
@@ -165,6 +202,53 @@ describe('ShipmentsService', () => {
       createdAt: new Date('2026-01-01T00:00:00Z'),
     });
     expect(result.id).toBe(43);
+  });
+
+  it('cancels an active leg and saves its estimated position on hold', async () => {
+    shipmentRepository.findOne.mockResolvedValue({
+      id: 42,
+      trackingNumber: 'TSL123456789012',
+      status: ShipmentStatus.IN_TRANSIT,
+    });
+    const activeLeg = {
+      id: 91,
+      shipmentId: 42,
+      fromLat: 0,
+      fromLng: 0,
+      toLat: 0,
+      toLng: 10,
+      startedAt: new Date(Date.now() - 60_000),
+      arriveAt: new Date(Date.now() + 60_000),
+      route: [
+        [0, 0],
+        [0, 10],
+      ] as [number, number][],
+      status: ShipmentLegStatus.ACTIVE,
+    };
+    legRepository.findOne.mockResolvedValue(activeLeg);
+
+    await service.addEvent(42, {
+      status: ShipmentStatus.ON_HOLD,
+      note: 'Waiting for customs clearance',
+    });
+
+    expect(locationPingRepository.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        shipmentId: 42,
+        source: LocationPingSource.ESTIMATED,
+        lat: expect.any(Number),
+        lng: expect.any(Number),
+      }),
+    );
+    expect(legRepository.save).toHaveBeenCalledWith(
+      expect.objectContaining({ status: ShipmentLegStatus.CANCELLED }),
+    );
+    expect(realtimeEvents.publishLegCancelled).toHaveBeenCalledWith({
+      trackingNumber: 'TSL123456789012',
+      latestLocation: expect.objectContaining({
+        source: LocationPingSource.ESTIMATED,
+      }),
+    });
   });
 
   it('loads events newest first', async () => {

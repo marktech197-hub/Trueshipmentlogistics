@@ -9,8 +9,14 @@ import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Brackets, DataSource, QueryFailedError, Repository } from 'typeorm';
-import { ShipmentStatus } from '../common/enums.js';
+import {
+  LocationPingSource,
+  ShipmentLegStatus,
+  ShipmentStatus,
+} from '../common/enums.js';
 import { ShipmentEvent } from './entities/shipment-event.entity.js';
+import { LocationPing } from './entities/location-ping.entity.js';
+import { ShipmentLeg } from './entities/shipment-leg.entity.js';
 import { ShipmentPackage } from './entities/shipment-package.entity.js';
 import { Shipment } from './entities/shipment.entity.js';
 import type { CreateShipmentDto } from './dto/create-shipment.dto.js';
@@ -20,6 +26,7 @@ import type { CreateShipmentEventDto } from './dto/create-shipment-event.dto.js'
 import { generateTrackingNumber } from './shipment.util.js';
 import { ShipmentRealtimeEvents } from './shipment-realtime-events.service.js';
 import type { ShipmentNotificationEvent } from '../notifications/shipment-notification-event.js';
+import { positionAlongLeg } from '../trips/trip-geometry.js';
 
 class TrackingNumberCollisionError extends Error {}
 
@@ -219,7 +226,41 @@ export class ShipmentsService {
           note: dto.note ?? null,
         }),
       );
-      return { shipment, event };
+      let latestLocation: {
+        lat: number;
+        lng: number;
+        recordedAt: Date;
+        source: LocationPingSource;
+      } | null = null;
+      if (dto.status === ShipmentStatus.ON_HOLD) {
+        const legRepository = manager.getRepository(ShipmentLeg);
+        const leg = await legRepository.findOne({
+          where: { shipmentId: id, status: ShipmentLegStatus.ACTIVE },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (leg) {
+          const now = new Date();
+          const position = positionAlongLeg(leg, now);
+          const pingRepository = manager.getRepository(LocationPing);
+          const ping = await pingRepository.save(
+            pingRepository.create({
+              shipmentId: id,
+              ...position,
+              source: LocationPingSource.ESTIMATED,
+              recordedAt: now,
+            }),
+          );
+          leg.status = ShipmentLegStatus.CANCELLED;
+          await legRepository.save(leg);
+          latestLocation = {
+            lat: ping.lat,
+            lng: ping.lng,
+            recordedAt: ping.recordedAt,
+            source: ping.source,
+          };
+        }
+      }
+      return { shipment, event, latestLocation };
     });
 
     this.realtimeEvents.publishNewEvent({
@@ -229,6 +270,12 @@ export class ShipmentsService {
       note: result.event.note,
       createdAt: result.event.createdAt,
     });
+    if (result.latestLocation) {
+      this.realtimeEvents.publishLegCancelled({
+        trackingNumber: result.shipment.trackingNumber,
+        latestLocation: result.latestLocation,
+      });
+    }
     this.emitNotification('shipment.status_changed', {
       shipment: result.shipment,
       event: result.event,

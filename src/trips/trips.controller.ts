@@ -17,6 +17,7 @@ import {
   ApiForbiddenResponse,
   ApiBody,
   ApiNotFoundResponse,
+  ApiConflictResponse,
 } from '@nestjs/swagger';
 import { PostLocationDto } from './dto/post-location.dto.js';
 import { AdminGuard } from '../auth/admin.guard.js';
@@ -46,6 +47,10 @@ export class TripsController {
     description: 'Valid admin bearer token required.',
   })
   @ApiForbiddenResponse({ description: 'Authenticated user is not an admin.' })
+  @ApiConflictResponse({
+    description:
+      'A shipment is on hold and its status must be changed before updating its location.',
+  })
   postLocation(@Body() dto: PostLocationDto) {
     return this.tripsService.postLocation(dto);
   }
